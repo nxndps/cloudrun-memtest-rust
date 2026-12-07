@@ -1,0 +1,10 @@
+[package]
+name = "environment"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Host details that distinguish Cloud Run Gen1 from Gen2"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+

@@ -18,12 +18,15 @@ def load(path):
                 raise SystemExit(f"unsupported YAML line: {line}")
             key, _, value = line.partition(":")
             value = value.strip()
+            quoted = False
             if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
                 value = value[1:-1]
+                quoted = True
             while stack and stack[-1][0] >= indent:
                 stack.pop()
             parent = stack[-1][1]
-            if value == "":
+            # A bare `key:` starts a nested map. A quoted empty string is a value.
+            if value == "" and not quoted:
                 child = {}
                 parent[key] = child
                 stack.append((indent, child))
@@ -44,10 +47,21 @@ def lookup(data, dotted, readme="README.md"):
 
 
 def main(argv):
-    if len(argv) != 3:
-        raise SystemExit(f"usage: {argv[0]} FILE dotted.key")
-    readme = str(Path(argv[1]).resolve().parent / "README.md")
-    print(lookup(load(argv[1]), argv[2], readme))
+    optional = False
+    args = argv[1:]
+    if args and args[0] == "--optional":
+        optional = True
+        args = args[1:]
+    if len(args) != 2:
+        raise SystemExit(f"usage: {argv[0]} [--optional] FILE dotted.key")
+    readme = str(Path(args[0]).resolve().parent / "README.md")
+    try:
+        print(lookup(load(args[0]), args[1], readme))
+    except SystemExit as exc:
+        message = exc.code if isinstance(exc.code, str) else ""
+        if optional and message.startswith("missing key:"):
+            raise SystemExit(2) from None
+        raise
 
 
 if __name__ == "__main__":

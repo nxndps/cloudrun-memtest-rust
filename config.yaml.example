@@ -15,3 +15,7 @@ gcp:
   gen1_vpc_subnet: my-gen1-subnet
   service_gen1_url: https://memprobe-rust-gen1.example.run.app
   service_gen2_vpc_url: https://memprobe-rust-gen2-vpc.example.run.app
+egress:
+  targets: "udp://1.1.1.1:53;tcp://9.9.9.9:443;udp://208.67.222.222:53;http://104.16.132.229:80/generate_204?host=cp.cloudflare.com&expect=204"
+  # all, partial, or any. any returns 200 on /healthz/ready without waiting.
+  ready: all

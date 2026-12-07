@@ -65,7 +65,21 @@ LOCAL_DEPS="localhost/memprobe-deps:local"
 STAMP_FILE=".podman-deps-stamp"
 # Cargo files, the musl wrapper, and the deps stage of the Dockerfile.
 # The builder and scratch stages are hashed separately by the final image build.
-DEPS_FILES=(Cargo.toml Cargo.lock docker/x86_64-linux-musl-cc)
+DEPS_FILES=(
+  Cargo.toml
+  Cargo.lock
+  egress/Cargo.toml
+  cgroup/Cargo.toml
+  environment/Cargo.toml
+  ipinfo/Cargo.toml
+  memory/Cargo.toml
+  metadata/Cargo.toml
+  network/Cargo.toml
+  processes/Cargo.toml
+  uptime/Cargo.toml
+  authinfo/Cargo.toml
+  docker/x86_64-linux-musl-cc
+)
 deps_hash="$(
   {
     awk '/^# -- end of deps stage --$/{exit} {print}' Dockerfile

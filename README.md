@@ -3,12 +3,34 @@
 Reads `/proc` and `/sys` directly. No external commands.
 
 Endpoints:
-- GET / — `ok`. JSON `{"status":"ok"}` when the request asks for it.
-- GET /mem — includes instance id, region, zone, and IP from the metadata server (`169.254.169.254`)
+- GET / — `ok`. JSON includes status, egress, probes, and the probe timestamps when the request asks for it.
+- GET /mem — includes instance id, region, zone, and IP from the metadata server (`169.254.169.254`), and redacted JWT, IAM, and IAP headers from the request
 - GET /consume?mb=N&hold=SECONDS&block=M&rate=SECONDS&proc=1
 - GET /exitnow — answers `exiting`, then terminates the process so Cloud Run starts a new instance. JSON `{"status":"exiting"}` when the request asks for it.
+- GET /healthz/ready — `200` when the egress probes meet `egress.ready`. `any` returns `200` immediately. Otherwise `500` with the probe JSON.
+- GET /healthz/alive — `200` as soon as the process can answer. It does not check egress.
+- GET /help — instructions and parameters. JSON lists the same endpoints and parameters when the request asks for it.
 
 `/`, `/mem`, and `/exitnow` stay `text/plain` unless the request contains `Accept: application/json`, `?format=json`, or `?json`. `/mem` JSON has the same sections as fields. `*/*` stays text, so a plain curl still gets `ok`.
+
+`?nocache=egress`, `?nocache=ipinfo`, or `?nocache=egress,ipinfo` refreshes that cache before the response. Brackets are optional, as in `?nocache=[egress,ipinfo]`. A bare `?nocache` refreshes both. `/` and `/healthz/ready` refresh egress. `/mem` refreshes egress, ipinfo, or both. Text `/` stays `ok`.
+
+`/mem` is assembled from crates you can use on their own. Each one returns the text and the JSON for its section.
+
+| Crate | What it reads |
+| --- | --- |
+| `metadata` | Metadata server: instance id, region, zone, IP, and the metadata tree |
+| `uptime` | Container, pid 1, and kernel uptime |
+| `memory` | `/proc/meminfo` |
+| `processes` | Per-process memory from `/proc/*/status` |
+| `cgroup` | Memory and CPU cgroup files |
+| `environment` | DMI, kernel, CPU, and init, to tell Gen1 from Gen2 |
+| `network` | Interfaces from getifaddrs, sysfs, and `/proc/net/dev` |
+| `ipinfo` | `https://ipinfo.io/json`, cached for one hour |
+| `egress` | Outbound probes, cached for one minute |
+| `authinfo` | Request JWT, IAM, and IAP headers. Tokens are redacted. Identity claims are shown. |
+
+`authinfo` reads the request that hit `/mem`. It lists the watched headers when they are absent. Token values and auth cookies are redacted. Identity headers, such as the IAP email, are shown. JWT payloads contribute `iss`, `sub`, `aud`, `email`, `hd`, `azp`, `exp`, `iat`, and `email_verified` only. API userinfo contributes `email`, `id`, `sub`, `user_id`, `issuer`, `hd`, and `aud`.
 
 `block` = allocation size per segment in MiB (default: mb/10 so you still get ~10 segments).
 `rate` = seconds to wait between segments (default: 0.05). `rate=0` allocates the next segment immediately.
@@ -42,7 +64,16 @@ gcp:
   gen1_vpc_subnet: my-gen1-subnet
   service_gen1_url: https://memprobe-rust-gen1.example.run.app
   service_gen2_vpc_url: https://memprobe-rust-gen2-vpc.example.run.app
+egress:
+  targets: "udp://1.1.1.1:53;tcp://9.9.9.9:443;udp://208.67.222.222:53;http://104.16.132.229:80/generate_204?host=cp.cloudflare.com&expect=204"
+  ready: all
 ```
+
+`egress.targets` is a semicolon-separated list. Each item is `udp://HOST:PORT`, `tcp://HOST:PORT`, or `http://HOST:PORT/PATH`. An HTTP item can add `?host=NAME` for the Host header and `expect=204` for an allowed status. Repeat `expect` for more than one status. The address is dialed directly, so use an IP on the scratch image. Leave the key out to keep the built-in probes above. Set it to `""` to probe nothing.
+
+`egress.ready` is `all`, `partial`, or `any`. `GET /healthz/ready` returns `200` when the cached probes meet that bar. `all` requires every probe to succeed. `partial` also accepts a partial result. `any` returns `200` immediately and does not wait for the probes. A failed or unfinished check still returns `200`. The body includes the latest probe JSON when a result is already cached, or `egress` set to `unchecked` when it is not. Anything short of the `all` or `partial` bar, including a failed result, returns `500` and the probe JSON. Leave the key out to require `all`. `deploy-gen2-h2c.sh` configures that path as the Cloud Run readiness probe, with a 1s timeout, a 1s period, and one success so the first `200` can take traffic. A cold `all` or `partial` check can take 2s and time out that probe. `any` answers inside the timeout. A `200` keeps the instance in service. A `500` takes it out until the next success. The liveness probe for `/healthz/alive` is commented out in that script.
+
+The process starts the first probe at startup, before the ipinfo fetch and before it listens. JSON on `/`, `/mem`, and `/healthz/ready` includes `last_probe_age_ms` (milliseconds since the last probe finished), `first_probe_startup_ms` (milliseconds from process start until the first probe started), and `last_probe_epoch_s` (Unix seconds when the last probe finished). `last_probe_age_ms` is computed when the response is built. The text `/mem` report prints the same three values. Each probe object includes `last_state_transition_epoch_ms`, the Unix time in milliseconds when that probe last changed between success and failure. The first result counts as a change. A later check that stays in the same state keeps the earlier time.
 
 | Key | Env override | Used by |
 | --- | --- | --- |
@@ -58,6 +89,8 @@ gcp:
 | `gcp.gen1_vpc_subnet` | `GEN1_VPC_SUBNET` | `build-and-deploy.sh` Gen1 VPC service |
 | `gcp.service_gen1_url` | | Pass this URL to `exit-and-check.py` when you want that service |
 | `gcp.service_gen2_vpc_url` | URL argument | Default base URL for `exit-and-check.py` |
+| `egress.targets` | `EGRESS_TARGETS` | `build-and-deploy.sh` and `deploy-gen2-h2c.sh` pass it to Cloud Run. The process reads `EGRESS_TARGETS` on each refresh. |
+| `egress.ready` | `EGRESS_READY` | Same deploy scripts. `/healthz/ready` reads `EGRESS_READY`. `all`, `partial`, or `any`. |
 
 `CONFIG_YAML` overrides the path to the file. Quote `project_number` so YAML keeps it as text.
 
@@ -92,6 +125,7 @@ gcloud run deploy memprobe-rust-gen2-vpc \
 
 gcloud run deploy memprobe-rust-gen2-h2c \
   --image=$IMAGE --execution-environment=gen2 --use-http2 \
+  --readiness-probe=httpGet.path=/healthz/ready,timeoutSeconds=1,periodSeconds=1,failureThreshold=1,successThreshold=1 \
   --memory=1Gi --cpu=1 --region=$REGION --project=$PROJECT_ID --allow-unauthenticated
 ```
 

@@ -1,3 +1,19 @@
+[workspace]
+members = [
+    ".",
+    "cgroup",
+    "egress",
+    "environment",
+    "ipinfo",
+    "memory",
+    "metadata",
+    "network",
+    "processes",
+    "uptime",
+    "authinfo",
+]
+resolver = "2"
+
 [package]
 name = "memprobe"
 version = "0.1.0"
@@ -5,6 +21,16 @@ edition = "2021"
 license = "MIT"
 
 [dependencies]
+cgroup = { path = "cgroup" }
+egress = { path = "egress" }
+environment = { path = "environment" }
+ipinfo = { path = "ipinfo" }
+memory = { path = "memory" }
+metadata = { path = "metadata" }
+network = { path = "network" }
+processes = { path = "processes" }
+uptime = { path = "uptime" }
+authinfo = { path = "authinfo" }
 # http2 turns on cleartext HTTP/2 prior knowledge (h2c). Cloud Run --use-http2
 # speaks h2c to the container, and axum detects the HTTP/2 preface.
 axum = { version = "0.7", default-features = false, features = ["http1", "http2", "query", "tokio"] }
@@ -14,8 +40,6 @@ libc = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 async-stream = "0.3"
-# rustls, not native-tls, so the static musl binary can call ipinfo.io.
-ureq = { version = "2", default-features = false, features = ["tls"] }
 
 [profile.release]
 lto = true

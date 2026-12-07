@@ -20,6 +20,8 @@ set -euo pipefail
 #   VPC_SUBNET           Gen2 VPC service only
 #   GEN1_VPC_NETWORK     Gen1 VPC service only
 #   GEN1_VPC_SUBNET      Gen1 VPC service only
+#   EGRESS_TARGETS       semicolon-separated probe URLs. See README.md.
+#   EGRESS_READY         all, partial, or any. See README.md.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
@@ -36,6 +38,7 @@ VPC_NETWORK="${VPC_NETWORK:-$(internal_get gcp.gen2_vpc_network)}"
 VPC_SUBNET="${VPC_SUBNET:-$(internal_get gcp.gen2_vpc_subnet)}"
 GEN1_VPC_NETWORK="${GEN1_VPC_NETWORK:-$(internal_get gcp.gen1_vpc_network)}"
 GEN1_VPC_SUBNET="${GEN1_VPC_SUBNET:-$(internal_get gcp.gen1_vpc_subnet)}"
+load_egress_settings
 
 if [[ -z "${PROJECT_ID}" || "${PROJECT_ID}" == "(unset)" ]]; then
   echo "ERROR: PROJECT_ID is empty. Set gcp.project_id in config.yaml (see README.md) or export PROJECT_ID."
@@ -55,6 +58,16 @@ echo "CPU:        ${CPU}"
 echo "PROTOCOL:   HTTP/2 cleartext (h2c) on every service"
 echo "GEN2 VPC:   ${VPC_NETWORK} / ${VPC_SUBNET} (all-traffic)"
 echo "GEN1 VPC:   ${GEN1_VPC_NETWORK} / ${GEN1_VPC_SUBNET} (private-ranges-only)"
+if [[ "${EGRESS_TARGETS_SET}" -eq 1 ]]; then
+  echo "EGRESS:     ${EGRESS_TARGETS:-<none>}"
+else
+  echo "EGRESS:     built-in defaults"
+fi
+if [[ "${EGRESS_READY_SET}" -eq 1 ]]; then
+  echo "READY:      ${EGRESS_READY:-<empty>}"
+else
+  echo "READY:      all"
+fi
 echo
 
 echo "=== Ensuring Artifact Registry repo exists ==="
@@ -85,7 +98,7 @@ gcloud artifacts docker images list "${REGION}-docker.pkg.dev/${PROJECT_ID}/${RE
   --format="table(package,version,createTime,IMAGE_SIZE)" 2>/dev/null || echo "(size check skipped)"
 
 echo "=== Deploying Gen1 ==="
-gcloud run deploy "${SERVICE_PREFIX}-gen1" \
+run_deploy "${SERVICE_PREFIX}-gen1" \
   --image="${IMAGE}" \
   --execution-environment=gen1 \
   --use-http2 \
@@ -98,7 +111,7 @@ gcloud run deploy "${SERVICE_PREFIX}-gen1" \
   --quiet
 
 echo "=== Deploying Gen2 ==="
-gcloud run deploy "${SERVICE_PREFIX}-gen2" \
+run_deploy "${SERVICE_PREFIX}-gen2" \
   --image="${IMAGE}" \
   --execution-environment=gen2 \
   --use-http2 \
@@ -111,7 +124,7 @@ gcloud run deploy "${SERVICE_PREFIX}-gen2" \
   --quiet
 
 echo "=== Deploying Gen1 VPC (private egress via ${GEN1_VPC_NETWORK}/${GEN1_VPC_SUBNET}) ==="
-gcloud run deploy "${SERVICE_PREFIX}-gen1-vpc" \
+run_deploy "${SERVICE_PREFIX}-gen1-vpc" \
   --image="${IMAGE}" \
   --execution-environment=gen1 \
   --use-http2 \
@@ -127,7 +140,7 @@ gcloud run deploy "${SERVICE_PREFIX}-gen1-vpc" \
   --quiet
 
 echo "=== Deploying Gen2 VPC (all egress via ${VPC_NETWORK}/${VPC_SUBNET}) ==="
-gcloud run deploy "${SERVICE_PREFIX}-gen2-vpc" \
+run_deploy "${SERVICE_PREFIX}-gen2-vpc" \
   --image="${IMAGE}" \
   --execution-environment=gen2 \
   --use-http2 \

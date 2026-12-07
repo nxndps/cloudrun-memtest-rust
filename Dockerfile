@@ -40,11 +40,34 @@ ENV CC_x86_64_unknown_linux_musl=/usr/local/bin/x86_64-linux-musl-cc \
 
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
+COPY egress/Cargo.toml egress/Cargo.toml
+COPY cgroup/Cargo.toml cgroup/Cargo.toml
+COPY environment/Cargo.toml environment/Cargo.toml
+COPY ipinfo/Cargo.toml ipinfo/Cargo.toml
+COPY memory/Cargo.toml memory/Cargo.toml
+COPY metadata/Cargo.toml metadata/Cargo.toml
+COPY network/Cargo.toml network/Cargo.toml
+COPY processes/Cargo.toml processes/Cargo.toml
+COPY uptime/Cargo.toml uptime/Cargo.toml
+COPY authinfo/Cargo.toml authinfo/Cargo.toml
 
-# Cache compiled dependencies separately from source
-RUN mkdir src && echo 'fn main() {}' > src/main.rs \
+# Cache compiled dependencies separately from source. Section crates are
+# stubbed here and replaced in the builder stage.
+RUN mkdir -p src \
+ && echo 'fn main() {}' > src/main.rs \
+ && for crate in egress cgroup environment ipinfo memory metadata network processes uptime authinfo; do \
+      mkdir -p "$crate/src"; \
+      echo '' > "$crate/src/lib.rs"; \
+    done \
  && cargo build --release --target x86_64-unknown-linux-musl \
+      --config 'lints.cargo.unused_dependencies="allow"' \
  && rm -rf src \
+ && for crate in egress cgroup environment ipinfo memory metadata network processes uptime authinfo; do \
+      rm -rf "$crate/src" \
+             "target/x86_64-unknown-linux-musl/release/.fingerprint/${crate}-"*; \
+      rm -f "target/x86_64-unknown-linux-musl/release/deps/lib${crate}-"* \
+            "target/x86_64-unknown-linux-musl/release/deps/${crate}-"*; \
+    done \
  && rm -f target/x86_64-unknown-linux-musl/release/memprobe \
           target/x86_64-unknown-linux-musl/release/memprobe.d \
  && rm -rf target/x86_64-unknown-linux-musl/release/.fingerprint/memprobe-* \
@@ -53,6 +76,16 @@ RUN mkdir src && echo 'fn main() {}' > src/main.rs \
 
 # -- end of deps stage --
 FROM ${DEPS_IMAGE} AS builder
+COPY egress ./egress
+COPY cgroup ./cgroup
+COPY environment ./environment
+COPY ipinfo ./ipinfo
+COPY memory ./memory
+COPY metadata ./metadata
+COPY network ./network
+COPY processes ./processes
+COPY uptime ./uptime
+COPY authinfo ./authinfo
 COPY src ./src
 
 # Build static binary with symbols stripped
