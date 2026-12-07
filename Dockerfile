@@ -40,30 +40,31 @@ ENV CC_x86_64_unknown_linux_musl=/usr/local/bin/x86_64-linux-musl-cc \
 
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
-COPY egress/Cargo.toml egress/Cargo.toml
-COPY cgroup/Cargo.toml cgroup/Cargo.toml
-COPY environment/Cargo.toml environment/Cargo.toml
-COPY ipinfo/Cargo.toml ipinfo/Cargo.toml
-COPY memory/Cargo.toml memory/Cargo.toml
-COPY metadata/Cargo.toml metadata/Cargo.toml
-COPY network/Cargo.toml network/Cargo.toml
-COPY processes/Cargo.toml processes/Cargo.toml
-COPY uptime/Cargo.toml uptime/Cargo.toml
-COPY authinfo/Cargo.toml authinfo/Cargo.toml
+COPY crates/memprobe/Cargo.toml crates/memprobe/Cargo.toml
+COPY crates/egress/Cargo.toml crates/egress/Cargo.toml
+COPY crates/cgroup/Cargo.toml crates/cgroup/Cargo.toml
+COPY crates/environment/Cargo.toml crates/environment/Cargo.toml
+COPY crates/ipinfo/Cargo.toml crates/ipinfo/Cargo.toml
+COPY crates/memory/Cargo.toml crates/memory/Cargo.toml
+COPY crates/metadata/Cargo.toml crates/metadata/Cargo.toml
+COPY crates/network/Cargo.toml crates/network/Cargo.toml
+COPY crates/processes/Cargo.toml crates/processes/Cargo.toml
+COPY crates/uptime/Cargo.toml crates/uptime/Cargo.toml
+COPY crates/authinfo/Cargo.toml crates/authinfo/Cargo.toml
 
 # Cache compiled dependencies separately from source. Section crates are
 # stubbed here and replaced in the builder stage.
-RUN mkdir -p src \
- && echo 'fn main() {}' > src/main.rs \
+RUN mkdir -p crates/memprobe/src \
+ && echo 'fn main() {}' > crates/memprobe/src/main.rs \
  && for crate in egress cgroup environment ipinfo memory metadata network processes uptime authinfo; do \
-      mkdir -p "$crate/src"; \
-      echo '' > "$crate/src/lib.rs"; \
+      mkdir -p "crates/$crate/src"; \
+      echo '' > "crates/$crate/src/lib.rs"; \
     done \
  && cargo build --release --target x86_64-unknown-linux-musl \
       --config 'lints.cargo.unused_dependencies="allow"' \
- && rm -rf src \
+ && rm -rf crates/memprobe/src \
  && for crate in egress cgroup environment ipinfo memory metadata network processes uptime authinfo; do \
-      rm -rf "$crate/src" \
+      rm -rf "crates/$crate/src" \
              "target/x86_64-unknown-linux-musl/release/.fingerprint/${crate}-"*; \
       rm -f "target/x86_64-unknown-linux-musl/release/deps/lib${crate}-"* \
             "target/x86_64-unknown-linux-musl/release/deps/${crate}-"*; \
@@ -76,17 +77,17 @@ RUN mkdir -p src \
 
 # -- end of deps stage --
 FROM ${DEPS_IMAGE} AS builder
-COPY egress ./egress
-COPY cgroup ./cgroup
-COPY environment ./environment
-COPY ipinfo ./ipinfo
-COPY memory ./memory
-COPY metadata ./metadata
-COPY network ./network
-COPY processes ./processes
-COPY uptime ./uptime
-COPY authinfo ./authinfo
-COPY src ./src
+COPY crates/egress ./crates/egress
+COPY crates/cgroup ./crates/cgroup
+COPY crates/environment ./crates/environment
+COPY crates/ipinfo ./crates/ipinfo
+COPY crates/memory ./crates/memory
+COPY crates/metadata ./crates/metadata
+COPY crates/network ./crates/network
+COPY crates/processes ./crates/processes
+COPY crates/uptime ./crates/uptime
+COPY crates/authinfo ./crates/authinfo
+COPY crates/memprobe/src ./crates/memprobe/src
 
 # Build static binary with symbols stripped
 RUN RUSTFLAGS="-C target-feature=+crt-static -C link-arg=-s" \

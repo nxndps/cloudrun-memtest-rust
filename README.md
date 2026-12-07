@@ -15,7 +15,7 @@ Endpoints:
 
 `?nocache=egress`, `?nocache=ipinfo`, or `?nocache=egress,ipinfo` refreshes that cache before the response. Brackets are optional, as in `?nocache=[egress,ipinfo]`. A bare `?nocache` refreshes both. `/` and `/healthz/ready` refresh egress. `/mem` refreshes egress, ipinfo, or both. Text `/` stays `ok`.
 
-`/mem` is assembled from crates you can use on their own. Each one returns the text and the JSON for its section.
+`/mem` is assembled from the crates under `crates/`. `crates/memprobe` is the service binary. Each other crate returns the text and the JSON for its section.
 
 | Crate | What it reads |
 | --- | --- |

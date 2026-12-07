@@ -1,8 +1,9 @@
 [package]
 name = "ipinfo"
-version = "0.1.0"
-edition = "2021"
-license = "MIT"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
 description = "External address from ipinfo.io, cached for one hour"
 
 [dependencies]

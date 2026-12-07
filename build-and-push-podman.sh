@@ -68,16 +68,17 @@ STAMP_FILE=".podman-deps-stamp"
 DEPS_FILES=(
   Cargo.toml
   Cargo.lock
-  egress/Cargo.toml
-  cgroup/Cargo.toml
-  environment/Cargo.toml
-  ipinfo/Cargo.toml
-  memory/Cargo.toml
-  metadata/Cargo.toml
-  network/Cargo.toml
-  processes/Cargo.toml
-  uptime/Cargo.toml
-  authinfo/Cargo.toml
+  crates/memprobe/Cargo.toml
+  crates/egress/Cargo.toml
+  crates/cgroup/Cargo.toml
+  crates/environment/Cargo.toml
+  crates/ipinfo/Cargo.toml
+  crates/memory/Cargo.toml
+  crates/metadata/Cargo.toml
+  crates/network/Cargo.toml
+  crates/processes/Cargo.toml
+  crates/uptime/Cargo.toml
+  crates/authinfo/Cargo.toml
   docker/x86_64-linux-musl-cc
 )
 deps_hash="$(
