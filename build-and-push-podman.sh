@@ -10,23 +10,25 @@ set -euo pipefail
 #   ./build-and-push-podman.sh
 #   PROJECT_ID=my-project REGION=us-central1 ./build-and-push-podman.sh
 #
-# Optional env vars:
-#   PROJECT_ID    (default: dp-pse)
-#   REGION        (default: us-central1)
-#   REPO          (default: cloud-run-source-deploy)
+# Optional env vars override config.yaml. See README.md.
+#   PROJECT_ID
+#   REGION
+#   REPO          Artifact Registry repository
 #   IMAGE_NAME    (default: memprobe-rust)
 #   PLATFORM      (default: linux/amd64)  Cloud Run runs amd64
 #   TAG           (default: git short SHA or timestamp)
 #   REMOTE_CACHE  set to 1 to read and write the tagless -cache repo.
 #                 Left unset because Podman uploads every cached layer.
 
-PROJECT_ID="${PROJECT_ID:-dp-pse}"
-REGION="${REGION:-us-central1}"
-REPO="${REPO:-cloud-run-source-deploy}"
+cd "$(dirname "$0")"
+# shellcheck disable=SC1091
+source scripts/internal.sh
+
+PROJECT_ID="${PROJECT_ID:-$(internal_get gcp.project_id)}"
+REGION="${REGION:-$(internal_get gcp.region)}"
+REPO="${REPO:-$(internal_get gcp.artifact_registry_repository)}"
 IMAGE_NAME="${IMAGE_NAME:-memprobe-rust}"
 PLATFORM="${PLATFORM:-linux/amd64}"
-
-cd "$(dirname "$0")"
 
 DEFAULT_TAG="$(git rev-parse --short HEAD 2>/dev/null || date +%Y%m%d-%H%M%S)"
 TAG="${TAG:-${DEFAULT_TAG}}"

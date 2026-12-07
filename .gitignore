@@ -3,3 +3,6 @@
 __pycache__/
 *.pyc
 .podman-deps-stamp
+# Local project settings. See README.md.
+/config.yaml
+/internal.yaml

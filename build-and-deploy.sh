@@ -8,35 +8,37 @@ set -euo pipefail
 #   ./build-and-deploy.sh
 #   PROJECT_ID=my-project REGION=us-central1 ./build-and-deploy.sh
 #
-# Optional env vars:
-#   PROJECT_ID   (default: current gcloud project)
-#   REGION       (default: us-central1)
-#   REPO         (default: cloud-run-source-deploy)
-#   IMAGE_NAME   (default: memprobe-rust)
-#   MEMORY       (default: 1Gi)
-#   CPU          (default: 1)
-#   SERVICE_PREFIX (default: memprobe-rust)
-#   VPC_NETWORK      (default: dual-stack)         Gen2 VPC service only
-#   VPC_SUBNET       (default: dual-stack-usc1)    Gen2 VPC service only, us-central1
-#   GEN1_VPC_NETWORK (default: ipv4-no-nat)        Gen1 VPC service only
-#   GEN1_VPC_SUBNET  (default: ipv4-no-nat-usc1)   Gen1 VPC service only, us-central1
+# Optional env vars override config.yaml. See README.md.
+#   PROJECT_ID
+#   REGION
+#   REPO                 Artifact Registry repository
+#   IMAGE_NAME           (default: memprobe-rust)
+#   MEMORY               (default: 1Gi)
+#   CPU                  (default: 1)
+#   SERVICE_PREFIX       (default: memprobe-rust)
+#   VPC_NETWORK          Gen2 VPC service only
+#   VPC_SUBNET           Gen2 VPC service only
+#   GEN1_VPC_NETWORK     Gen1 VPC service only
+#   GEN1_VPC_SUBNET      Gen1 VPC service only
 
-# PROJECT_ID="${PROJECT_ID:-$(gcloud config get-value project 2>/dev/null)}"
-PROJECT_ID="${PROJECT_ID:-dp-pse}"
-REGION="${REGION:-us-central1}"
-REPO="${REPO:-cloud-run-source-deploy}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "${ROOT}/scripts/internal.sh"
+
+PROJECT_ID="${PROJECT_ID:-$(internal_get gcp.project_id)}"
+REGION="${REGION:-$(internal_get gcp.region)}"
+REPO="${REPO:-$(internal_get gcp.artifact_registry_repository)}"
 IMAGE_NAME="${IMAGE_NAME:-memprobe-rust}"
 MEMORY="${MEMORY:-1Gi}"
 CPU="${CPU:-1}"
 SERVICE_PREFIX="${SERVICE_PREFIX:-memprobe-rust}"
-VPC_NETWORK="${VPC_NETWORK:-dual-stack}"
-VPC_SUBNET="${VPC_SUBNET:-dual-stack-usc1}"
-GEN1_VPC_NETWORK="${GEN1_VPC_NETWORK:-ipv4-no-nat}"
-GEN1_VPC_SUBNET="${GEN1_VPC_SUBNET:-ipv4-no-nat-usc1}"
+VPC_NETWORK="${VPC_NETWORK:-$(internal_get gcp.gen2_vpc_network)}"
+VPC_SUBNET="${VPC_SUBNET:-$(internal_get gcp.gen2_vpc_subnet)}"
+GEN1_VPC_NETWORK="${GEN1_VPC_NETWORK:-$(internal_get gcp.gen1_vpc_network)}"
+GEN1_VPC_SUBNET="${GEN1_VPC_SUBNET:-$(internal_get gcp.gen1_vpc_subnet)}"
 
 if [[ -z "${PROJECT_ID}" || "${PROJECT_ID}" == "(unset)" ]]; then
-  echo "ERROR: PROJECT_ID is not set and no gcloud project is configured."
-  echo "Set it with: export PROJECT_ID=your-project-id"
+  echo "ERROR: PROJECT_ID is empty. Set gcp.project_id in config.yaml (see README.md) or export PROJECT_ID."
   exit 1
 fi
 

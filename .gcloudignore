@@ -5,3 +5,5 @@ target/
 build-and-deploy.sh
 build-and-push-podman.sh
 deploy-gen2-h2c.sh
+config.yaml
+internal.yaml

@@ -21,6 +21,46 @@ curl -N "$URL/consume?mb=500&hold=30&block=50&rate=1"
 Allocates 500 MiB in 50 MiB chunks, one chunk per second, holds for 30s, then releases.
 
 
+## Config
+
+Local project settings go in `config.yaml` at the repo root. Git ignores that file. `.dockerignore` and `.gcloudignore` ignore it too. Copy the block below into `config.yaml`, or run `cp config.yaml.example config.yaml` and edit it. Environment variables override the keys the scripts read. The copyright line stays in `LICENSE`.
+
+`build-and-deploy.sh`, `build-and-push-podman.sh`, `deploy-gen2-h2c.sh`, and `exit-and-check.py` look for `config.yaml`. When it is missing, they print the path of this README.
+
+```yaml
+git:
+  author_name: your-name
+  author_email: you@example.com
+gcp:
+  project_id: my-gcp-project
+  project_number: "123456789012"
+  region: us-central1
+  artifact_registry_repository: my-docker-repo
+  gen2_vpc_network: my-gen2-network
+  gen2_vpc_subnet: my-gen2-subnet
+  gen1_vpc_network: my-gen1-network
+  gen1_vpc_subnet: my-gen1-subnet
+  service_gen1_url: https://memprobe-rust-gen1.example.run.app
+  service_gen2_vpc_url: https://memprobe-rust-gen2-vpc.example.run.app
+```
+
+| Key | Env override | Used by |
+| --- | --- | --- |
+| `git.author_name` | | Local record. Scripts do not read it. |
+| `git.author_email` | | Local record. Scripts do not read it. |
+| `gcp.project_id` | `PROJECT_ID` | `build-and-deploy.sh`, `build-and-push-podman.sh`, `deploy-gen2-h2c.sh` |
+| `gcp.project_number` | | Local record. Scripts do not read it. |
+| `gcp.region` | `REGION` | The three shell scripts above |
+| `gcp.artifact_registry_repository` | `REPO` | The three shell scripts above |
+| `gcp.gen2_vpc_network` | `VPC_NETWORK` | `build-and-deploy.sh` Gen2 VPC service |
+| `gcp.gen2_vpc_subnet` | `VPC_SUBNET` | `build-and-deploy.sh` Gen2 VPC service |
+| `gcp.gen1_vpc_network` | `GEN1_VPC_NETWORK` | `build-and-deploy.sh` Gen1 VPC service |
+| `gcp.gen1_vpc_subnet` | `GEN1_VPC_SUBNET` | `build-and-deploy.sh` Gen1 VPC service |
+| `gcp.service_gen1_url` | | Pass this URL to `exit-and-check.py` when you want that service |
+| `gcp.service_gen2_vpc_url` | URL argument | Default base URL for `exit-and-check.py` |
+
+`CONFIG_YAML` overrides the path to the file. Quote `project_number` so YAML keeps it as text.
+
 ## Build & push
 
 ```bash
@@ -42,20 +82,20 @@ gcloud run deploy memprobe-rust-gen2 \
 
 gcloud run deploy memprobe-rust-gen1-vpc \
   --image=$IMAGE --execution-environment=gen1 --use-http2 \
-  --network=ipv4-no-nat --subnet=ipv4-no-nat-usc1 --vpc-egress=private-ranges-only \
-  --memory=1Gi --cpu=1 --region=$REGION --project=dp-pse --allow-unauthenticated
+  --network=$GEN1_VPC_NETWORK --subnet=$GEN1_VPC_SUBNET --vpc-egress=private-ranges-only \
+  --memory=1Gi --cpu=1 --region=$REGION --project=$PROJECT_ID --allow-unauthenticated
 
 gcloud run deploy memprobe-rust-gen2-vpc \
   --image=$IMAGE --execution-environment=gen2 --use-http2 \
-  --network=dual-stack --subnet=dual-stack-usc1 --vpc-egress=all-traffic \
-  --memory=1Gi --cpu=1 --region=$REGION --project=dp-pse --allow-unauthenticated
+  --network=$VPC_NETWORK --subnet=$VPC_SUBNET --vpc-egress=all-traffic \
+  --memory=1Gi --cpu=1 --region=$REGION --project=$PROJECT_ID --allow-unauthenticated
 
 gcloud run deploy memprobe-rust-gen2-h2c \
   --image=$IMAGE --execution-environment=gen2 --use-http2 \
-  --memory=1Gi --cpu=1 --region=$REGION --project=dp-pse --allow-unauthenticated
+  --memory=1Gi --cpu=1 --region=$REGION --project=$PROJECT_ID --allow-unauthenticated
 ```
 
-Every service receives HTTP/2 cleartext (h2c) from Cloud Run. `memprobe-rust-gen1-vpc` is Gen1 and sends only private-range egress through `ipv4-no-nat` / `ipv4-no-nat-usc1`. `memprobe-rust-gen2-vpc` and `memprobe-rust-gen2-h2c` send all egress through the `dual-stack` VPC. The binary accepts h2c prior knowledge and HTTP/1.
+Every service receives HTTP/2 cleartext (h2c) from Cloud Run. `memprobe-rust-gen1-vpc` is Gen1 and sends only private-range egress through `$GEN1_VPC_NETWORK` / `$GEN1_VPC_SUBNET`. `memprobe-rust-gen2-vpc` sends all egress through `$VPC_NETWORK` / `$VPC_SUBNET`. `memprobe-rust-gen2-h2c` has no VPC. The binary accepts h2c prior knowledge and HTTP/1.
 
 ## License
 

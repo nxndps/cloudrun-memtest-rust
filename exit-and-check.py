@@ -10,16 +10,21 @@ answers immediately and is not a startup measurement.
 
 Usage:
   ./exit-and-check.py CYCLES
-  ./exit-and-check.py CYCLES https://memprobe-rust-gen1-223907404811.us-central1.run.app
+  ./exit-and-check.py CYCLES https://SERVICE.run.app
+
+With no BASE_URL, the script reads gcp.service_gen2_vpc_url from config.yaml.
+See README.md for that file.
 """
 
 import math
+import os
+import subprocess
 import sys
 import time
+from pathlib import Path
 
 import niquests
 
-DEFAULT_BASE = "https://memprobe-rust-gen2-vpc-223907404811.us-central1.run.app"
 EXIT_PAUSE = 5
 EXIT_TIMEOUT = 20
 CHECK_TIMEOUT = 5
@@ -65,13 +70,50 @@ def percentile(values, percent):
     return values[rank - 1]
 
 
+def config_path():
+    root = Path(__file__).resolve().parent
+    if os.environ.get("CONFIG_YAML"):
+        return Path(os.environ["CONFIG_YAML"])
+    return root / "config.yaml"
+
+
+def configured_base():
+    """Return the configured URL, or None when config.yaml is missing."""
+    yaml_path = config_path()
+    if not yaml_path.is_file():
+        return None
+    script = Path(__file__).resolve().parent / "scripts" / "yaml_get.py"
+    result = subprocess.run(
+        [sys.executable, str(script), str(yaml_path), "gcp.service_gen2_vpc_url"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        sys.stderr.write(result.stderr)
+        raise SystemExit(result.returncode)
+    return result.stdout.strip()
+
+
 def main(argv):
     if len(argv) < 2 or not argv[1].isdigit() or int(argv[1]) < 1:
         print(f"usage: {argv[0]} CYCLES [BASE_URL]", file=sys.stderr)
         return 1
 
     cycles = int(argv[1])
-    base = (argv[2] if len(argv) > 2 else DEFAULT_BASE).rstrip("/")
+    if len(argv) > 2:
+        base = argv[2].rstrip("/")
+    else:
+        found = configured_base()
+        if found is None:
+            readme = Path(__file__).resolve().parent / "README.md"
+            print(f"{config_path()} is missing. See {readme} for how to create it.", file=sys.stderr)
+            return 1
+        base = found.rstrip("/")
+    if not base:
+        print(f"usage: {argv[0]} CYCLES [BASE_URL]", file=sys.stderr)
+        print(f"gcp.service_gen2_vpc_url is empty. See {Path(__file__).resolve().parent / 'README.md'}.", file=sys.stderr)
+        return 1
     exit_url = f"{base}/exitnow"
     check_url = f"{base}/"
 

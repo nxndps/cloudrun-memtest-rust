@@ -1,0 +1,17 @@
+# Copy to config.yaml. Git ignores config.yaml.
+# Fill in the placeholders. The field list is in README.md.
+# Copyright stays in LICENSE.
+git:
+  author_name: your-name
+  author_email: you@example.com
+gcp:
+  project_id: my-gcp-project
+  project_number: "123456789012"
+  region: us-central1
+  artifact_registry_repository: my-docker-repo
+  gen2_vpc_network: my-gen2-network
+  gen2_vpc_subnet: my-gen2-subnet
+  gen1_vpc_network: my-gen1-network
+  gen1_vpc_subnet: my-gen1-subnet
+  service_gen1_url: https://memprobe-rust-gen1.example.run.app
+  service_gen2_vpc_url: https://memprobe-rust-gen2-vpc.example.run.app

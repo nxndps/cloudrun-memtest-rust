@@ -8,20 +8,24 @@ set -euo pipefail
 #
 # Usage:
 #   ./deploy-gen2-h2c.sh
-#   PROJECT_ID=dp-pse REGION=us-central1 ./deploy-gen2-h2c.sh
+#   PROJECT_ID=my-project REGION=my-region ./deploy-gen2-h2c.sh
 #
-# Optional env vars:
-#   PROJECT_ID   (default: dp-pse)
-#   REGION       (default: us-central1)
-#   REPO         (default: cloud-run-source-deploy)
+# Optional env vars override config.yaml. See README.md.
+#   PROJECT_ID
+#   REGION
+#   REPO         Artifact Registry repository
 #   IMAGE_NAME   (default: memprobe-rust)
 #   SERVICE      (default: memprobe-rust-gen2-h2c)
 #   MEMORY       (default: 1Gi)
 #   CPU          (default: 1)
 
-PROJECT_ID="${PROJECT_ID:-dp-pse}"
-REGION="${REGION:-us-central1}"
-REPO="${REPO:-cloud-run-source-deploy}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck disable=SC1091
+source "${ROOT}/scripts/internal.sh"
+
+PROJECT_ID="${PROJECT_ID:-$(internal_get gcp.project_id)}"
+REGION="${REGION:-$(internal_get gcp.region)}"
+REPO="${REPO:-$(internal_get gcp.artifact_registry_repository)}"
 IMAGE_NAME="${IMAGE_NAME:-memprobe-rust}"
 SERVICE="${SERVICE:-memprobe-rust-gen2-h2c}"
 MEMORY="${MEMORY:-1Gi}"
