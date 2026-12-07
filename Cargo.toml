@@ -2,6 +2,7 @@
 name = "memprobe"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
 
 [dependencies]
 # http2 turns on cleartext HTTP/2 prior knowledge (h2c). Cloud Run --use-http2

@@ -56,3 +56,7 @@ gcloud run deploy memprobe-rust-gen2-h2c \
 ```
 
 Every service receives HTTP/2 cleartext (h2c) from Cloud Run. `memprobe-rust-gen1-vpc` is Gen1 and sends only private-range egress through `ipv4-no-nat` / `ipv4-no-nat-usc1`. `memprobe-rust-gen2-vpc` and `memprobe-rust-gen2-h2c` send all egress through the `dual-stack` VPC. The binary accepts h2c prior knowledge and HTTP/1.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
