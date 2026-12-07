@@ -1,0 +1,7 @@
+target/
+.git
+*.md
+.podman-deps-stamp
+build-and-deploy.sh
+build-and-push-podman.sh
+deploy-gen2-h2c.sh

@@ -1,0 +1,18 @@
+#!/bin/bash
+# cc-rs passes --target=x86_64-unknown-linux-musl. zig 0.14 rejects the
+# "unknown" vendor. When cc-rs thinks this is gcc it also passes
+# -march=x86-64, which zig parses as CPU "x86".
+args=()
+skip_next=0
+for arg in "$@"; do
+  if [ "$skip_next" -eq 1 ]; then
+    skip_next=0
+    continue
+  fi
+  case "$arg" in
+    -m64|-march=x86-64|-march=x86_64|--target=*|-target=*) continue ;;
+    --target|-target) skip_next=1; continue ;;
+    *) args+=("$arg") ;;
+  esac
+done
+exec /usr/local/bin/zig cc -target x86_64-linux-musl "${args[@]}"

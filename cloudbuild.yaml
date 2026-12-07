@@ -1,0 +1,28 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - docker pull "${_DEPS_IMAGE}" || true
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --cache-from
+      - ${_DEPS_IMAGE}
+      - --target
+      - deps
+      - -t
+      - ${_DEPS_IMAGE}
+      - .
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --cache-from
+      - ${_DEPS_IMAGE}
+      - -t
+      - ${_IMAGE}
+      - .
+images:
+  - ${_DEPS_IMAGE}
+  - ${_IMAGE}
+timeout: 1200s
