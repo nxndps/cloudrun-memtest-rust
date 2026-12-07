@@ -30,6 +30,10 @@ set -euo pipefail
 # Liveness is off. Copy the commented flag below into run_deploy to restart
 # the instance when GET /healthz/alive stops returning 200. A comment inside
 # the continued command would end the command, so the flag stays above it.
+#
+# IAM is left unchanged. --allow-unauthenticated would grant allUsers.
+# --no-allow-unauthenticated would remove that binding. With neither flag,
+# gcloud leaves the current invokers in place.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC1091
@@ -62,6 +66,7 @@ else
 fi
 echo "PROBE:   GET /healthz/ready (timeout 1s, period 1s, one success)"
 echo "ALIVE:   off"
+echo "IAM:     current invokers left unchanged"
 echo
 
 # --liveness-probe="httpGet.path=/healthz/alive,initialDelaySeconds=30,timeoutSeconds=2,periodSeconds=30,failureThreshold=3"
@@ -75,7 +80,6 @@ run_deploy "${SERVICE}" \
   --cpu="${CPU}" \
   --region="${REGION}" \
   --project="${PROJECT_ID}" \
-  --allow-unauthenticated \
   --quiet
 
 echo
