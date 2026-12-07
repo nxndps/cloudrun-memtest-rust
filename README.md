@@ -131,6 +131,39 @@ gcloud run deploy memprobe-rust-gen2-h2c \
 
 Every service receives HTTP/2 cleartext (h2c) from Cloud Run. `memprobe-rust-gen1-vpc` is Gen1 and sends only private-range egress through `$GEN1_VPC_NETWORK` / `$GEN1_VPC_SUBNET`. `memprobe-rust-gen2-vpc` sends all egress through `$VPC_NETWORK` / `$VPC_SUBNET`. `memprobe-rust-gen2-h2c` has no VPC. The binary accepts h2c prior knowledge and HTTP/1.
 
+`memprobe-rust-gen2-h2c` accepts ID tokens whose `aud` is a `run.app` URL for the service, and also the custom audiences below. A custom audience does not grant invoker permission. The caller still needs `roles/run.invoker`. `deploy-gen2-h2c.sh` does not set or clear these values.
+
+`gcloud auth print-identity-token` with no `--audiences` puts a gcloud OAuth client ID in `aud`. Two client IDs are configured so those tokens are accepted:
+
+- `32555940559.apps.googleusercontent.com`, the Cloud SDK client ID in `CLOUDSDK_CLIENT_ID`
+- `681255809395-oo8ft2oprdrnp9e3aqf6av3hmdib135j.apps.googleusercontent.com`, the client ID used by other gcloud builds for the same command
+
+The service also accepts `http://35.244.138.72`, the load balancer address, so a token minted for that URL is valid.
+
+Add one audience without removing the others:
+
+```bash
+gcloud run services update memprobe-rust-gen2-h2c \
+  --project="$PROJECT_ID" --region="$REGION" \
+  --add-custom-audiences=32555940559.apps.googleusercontent.com
+
+gcloud run services update memprobe-rust-gen2-h2c \
+  --project="$PROJECT_ID" --region="$REGION" \
+  --add-custom-audiences=681255809395-oo8ft2oprdrnp9e3aqf6av3hmdib135j.apps.googleusercontent.com
+
+gcloud run services update memprobe-rust-gen2-h2c \
+  --project="$PROJECT_ID" --region="$REGION" \
+  --add-custom-audiences=http://35.244.138.72
+```
+
+`--add-custom-audiences` appends. `--set-custom-audiences` replaces the whole list. `--clear-custom-audiences` removes every custom audience. Check the current list:
+
+```bash
+gcloud run services describe memprobe-rust-gen2-h2c \
+  --project="$PROJECT_ID" --region="$REGION" \
+  --format='yaml(metadata.annotations["run.googleapis.com/custom-audiences"])'
+```
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
