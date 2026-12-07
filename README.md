@@ -134,3 +134,31 @@ Every service receives HTTP/2 cleartext (h2c) from Cloud Run. `memprobe-rust-gen
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Appendix: Faster Podman builds
+
+`./build-and-push-podman.sh` saves a new image layer after each Dockerfile step. The slow save is the one after `cargo build`, because `target/` holds tens of thousands of files. Podman can ask the kernel for that changeset (native overlay diff) or walk the tree itself. The walk is what makes a cold deps build feel stuck after the compile finishes. The Rust compile takes the same time either way.
+
+A Podman machine often ships with metacopy turned on. Metacopy and native overlay diff cannot be on together. Check the machine:
+
+```bash
+podman info --format 'diff={{index .Store.GraphStatus "Native Overlay Diff"}} metacopy={{index .Store.GraphStatus "Using metacopy"}} mountopt={{index .Store.GraphOptions "overlay.mountopt"}}'
+```
+
+`diff=true metacopy=false` means the fast path is already on. `diff=false` with `mountopt` containing `metacopy=on` means the machine is using the slow walk. On Podman 6 the vendor file is `/usr/share/containers/storage.rootful.conf.d/00-vendor-rootful.conf` inside the machine, and it sets `mountopt = "nodev,metacopy=on"`.
+
+Turn metacopy off with a drop-in, then restart the machine. Leave the vendor file in place so the additional image store stays configured.
+
+```bash
+podman machine ssh <<'EOF'
+sudo mkdir -p /etc/containers/storage.rootful.conf.d
+sudo tee /etc/containers/storage.rootful.conf.d/10-native-overlay-diff.conf >/dev/null <<'CONF'
+[storage.options.overlay]
+mountopt = "nodev,metacopy=off"
+CONF
+EOF
+podman machine stop
+podman machine start
+```
+
+Run the `podman info` check again. It should print `diff=true metacopy=false mountopt=nodev,metacopy=off`. The storage driver reads this only when the machine starts. Do not replace `/etc/containers/storage.conf` with a full file. That file overrides the other storage config and drops the additional image store.
